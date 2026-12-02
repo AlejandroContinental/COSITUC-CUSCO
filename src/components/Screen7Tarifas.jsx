@@ -306,7 +306,7 @@ export function Screen7Tarifas({ onNavigate }) {
                 {sidebarSection === 'horarios' && (
                   <div>
                     <p style={{ margin: '0 0 16px', color: '#64748b' }}>
-                      Edita los días y horas de atención. Esta demostración guarda los cambios únicamente en este navegador.
+                      Edita los días y horas de atención.
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                       {configuracionDemo.horarios.map((horario, index) => (
@@ -356,7 +356,7 @@ export function Screen7Tarifas({ onNavigate }) {
                 {sidebarSection === 'servicios' && (
                   <div>
                     <p style={{ margin: '0 0 16px', color: '#64748b' }}>
-                      Configura los boletos y circuitos que se muestran en esta sección de demostración.
+                      Configura los boletos y circuitos que se muestran en esta sección.
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                       {configuracionDemo.servicios.map((servicio, index) => (
