@@ -49,13 +49,14 @@ export function Screen8PerfilCliente({ onNavigate, userRole, onUpdateUserRole })
   const [perfilSuccess, setPerfilSuccess] = useState('');
   const [guardando, setGuardando] = useState(false);
 
-  const esPersonalCosituc = userRole?.rol === 'Administrador' || userRole?.rol === 'Operador';
+  const esOperador = userRole?.rol === 'Operador';
+  const esPersonalCosituc = userRole?.rol === 'Administrador' || esOperador;
   const [validacionesStaff, setValidacionesStaff] = useState([]);
   const [cargandoValidaciones, setCargandoValidaciones] = useState(false);
   const [filtroVal, setFiltroVal] = useState('TODOS');
 
   useEffect(() => {
-    if (!esPersonalCosituc) return;
+    if (!esOperador) return;
     const cargarValidaciones = async () => {
       setCargandoValidaciones(true);
       try {
@@ -74,7 +75,7 @@ export function Screen8PerfilCliente({ onNavigate, userRole, onUpdateUserRole })
       }
     };
     cargarValidaciones();
-  }, [esPersonalCosituc]);
+  }, [esOperador]);
 
   // Cargar datos reales desde Supabase si existen
   useEffect(() => {
@@ -202,14 +203,16 @@ export function Screen8PerfilCliente({ onNavigate, userRole, onUpdateUserRole })
 
     return (
       <div style={{ minHeight: 'calc(100vh - 65px)', background: '#f8fafc', padding: '24px 16px 48px', color: '#0f172a' }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+        <div style={{ maxWidth: esOperador ? 1100 : 700, margin: '0 auto' }}>
           <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
             <div>
               <h1 style={{ fontSize: 24, fontWeight: 900, color: '#0f172a', margin: 0 }}>
                 Perfil Institucional — Personal COSITUC
               </h1>
               <p style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>
-                Credencial operativa, asignación de garita e historial de boletos QR atendidos
+                {esOperador
+                  ? 'Credencial operativa, asignación de garita e historial de boletos QR atendidos'
+                  : 'Credencial institucional y asignación de puesto'}
               </p>
             </div>
             <button
@@ -230,7 +233,7 @@ export function Screen8PerfilCliente({ onNavigate, userRole, onUpdateUserRole })
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 24, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: esOperador ? 'repeat(auto-fit, minmax(340px, 1fr))' : '1fr', gap: 24, alignItems: 'start' }}>
             {/* TARJETA DE CREDENCIAL DEL PERSONAL */}
             <div style={{ background: '#ffffff', borderRadius: 20, border: '1px solid #e2e8f0', padding: '24px 22px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.03)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18, paddingBottom: 14, borderBottom: '1px solid #f1f5f9' }}>
@@ -269,8 +272,8 @@ export function Screen8PerfilCliente({ onNavigate, userRole, onUpdateUserRole })
               </div>
             </div>
 
-            {/* HISTORIAL DE QR ATENDIDOS EN GARITA */}
-            <div style={{ background: '#ffffff', borderRadius: 20, border: '1px solid #e2e8f0', padding: '24px 22px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.03)' }}>
+            {esOperador && (
+              <div style={{ background: '#ffffff', borderRadius: 20, border: '1px solid #e2e8f0', padding: '24px 22px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.03)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                 <div>
                   <h2 style={{ fontSize: 16, fontWeight: 800, color: '#0f172a', margin: 0 }}>Historial de QR Atendidos</h2>
@@ -333,6 +336,7 @@ export function Screen8PerfilCliente({ onNavigate, userRole, onUpdateUserRole })
                 </div>
               )}
             </div>
+            )}
           </div>
         </div>
       </div>

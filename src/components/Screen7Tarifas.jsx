@@ -23,6 +23,35 @@ import {
 } from 'lucide-react';
 
 const CONFIGURACION_DEMO_KEY = 'sitre_configuracion_tarifas_demo';
+const AREAS_HORARIO = [
+  'Sacsayhuamán, Qenqo, Puka Pukara y Tambomachay',
+  'Pisac y Ollantaytambo',
+  'Museos del Centro Histórico'
+];
+const DIAS_HORARIO = ['Lunes a domingo', 'Lunes a sábado', 'Lunes a viernes', 'Sábados, domingos y feriados'];
+const SERVICIOS_OPCIONES = [
+  'Boleto Turístico Integral (BTCI)',
+  'Circuito I — Parque Sacsayhuamán',
+  'Circuito II — Ciudad y Valle Sur',
+  'Circuito III — Valle Sagrado',
+  'Circuito IV — Valle Sur'
+];
+const BENEFICIARIOS_DESCUENTO = [
+  'Estudiantes Universitarios',
+  'Menores de 10 años',
+  'Residentes Cusqueños',
+  'Adultos mayores',
+  'Personas con discapacidad',
+  'Otro'
+];
+const CONDICIONES_DESCUENTO = [
+  'Carnet vigente / ISIC',
+  'Presentar DNI o pasaporte',
+  'DNI domiciliado en Cusco',
+  'Documento de identidad vigente',
+  'Acreditación correspondiente'
+];
+const TIPOS_BENEFICIO = ['porcentaje', 'monto', 'tarifa'];
 const CONFIGURACION_DEMO_INICIAL = {
   horarios: [
     { id: 'horario-1', area: 'Sacsayhuamán, Qenqo, Puka Pukara y Tambomachay', dias: 'Lunes a domingo', apertura: '07:00', cierre: '18:00' },
@@ -35,9 +64,9 @@ const CONFIGURACION_DEMO_INICIAL = {
     { id: 'servicio-3', nombre: 'Circuito III — Valle Sagrado', detalle: 'Pisac, Ollantaytambo, Chinchero y Moray (2 días).' }
   ],
   descuentos: [
-    { id: 'descuento-1', nombre: 'Estudiantes Universitarios', condicion: 'Carnet vigente / ISIC', beneficio: '50% de descuento sobre la tarifa general.' },
-    { id: 'descuento-2', nombre: 'Menores de 10 años', condicion: 'Presentar DNI o pasaporte', beneficio: 'Ingreso gratuito.' },
-    { id: 'descuento-3', nombre: 'Residentes Cusqueños', condicion: 'DNI domiciliado en Cusco', beneficio: 'Tarifa promocional nacional.' }
+    { id: 'descuento-1', nombre: 'Estudiantes Universitarios', condicion: 'Carnet vigente / ISIC', tipoBeneficio: 'porcentaje', valor: 50 },
+    { id: 'descuento-2', nombre: 'Menores de 10 años', condicion: 'Presentar DNI o pasaporte', tipoBeneficio: 'porcentaje', valor: 100 },
+    { id: 'descuento-3', nombre: 'Residentes Cusqueños', condicion: 'DNI domiciliado en Cusco', tipoBeneficio: 'tarifa', valor: '' }
   ]
 };
 const inputDemoStyle = {
@@ -61,10 +90,24 @@ const labelDemoStyle = {
 const cargarConfiguracionDemo = () => {
   try {
     const guardada = JSON.parse(localStorage.getItem(CONFIGURACION_DEMO_KEY) || '{}');
+    const descuentos = Array.isArray(guardada.descuentos)
+      ? guardada.descuentos.map((descuento, index) => {
+        if (descuento.tipoBeneficio && descuento.valor !== undefined) return descuento;
+        const beneficioAnterior = String(descuento.beneficio || '');
+        const porcentaje = beneficioAnterior.match(/(\d+(?:[.,]\d+)?)\s*%/);
+        const ingresoGratuito = /gratuito|gratis/i.test(beneficioAnterior);
+        return {
+          ...descuento,
+          id: descuento.id || `descuento-${index + 1}`,
+          tipoBeneficio: porcentaje || ingresoGratuito ? 'porcentaje' : 'tarifa',
+          valor: porcentaje ? Number(porcentaje[1].replace(',', '.')) : (ingresoGratuito ? 100 : '')
+        };
+      })
+      : CONFIGURACION_DEMO_INICIAL.descuentos;
     return {
       horarios: Array.isArray(guardada.horarios) ? guardada.horarios : CONFIGURACION_DEMO_INICIAL.horarios,
       servicios: Array.isArray(guardada.servicios) ? guardada.servicios : CONFIGURACION_DEMO_INICIAL.servicios,
-      descuentos: Array.isArray(guardada.descuentos) ? guardada.descuentos : CONFIGURACION_DEMO_INICIAL.descuentos
+      descuentos
     };
   } catch (error) {
     console.warn('No se pudo leer la configuración demostrativa local:', error);
@@ -142,8 +185,15 @@ export function Screen7Tarifas({ onNavigate }) {
 
   const guardarConfiguracionDemo = (seccion, campos) => {
     const items = configuracionDemo[seccion];
-    if (items.some(item => campos.some(campo => !String(item[campo] || '').trim()))) {
+    if (items.some(item => campos.some(campo => item[campo] === undefined || item[campo] === null || String(item[campo]).trim() === ''))) {
       setMensajeConfiguracion('Completa todos los campos antes de guardar.');
+      return;
+    }
+    if (seccion === 'descuentos' && items.some(item => {
+      const valor = Number(item.valor);
+      return !Number.isFinite(valor) || valor < 0 || (item.tipoBeneficio === 'porcentaje' && valor > 100);
+    })) {
+      setMensajeConfiguracion('Ingresa un valor numérico válido para cada beneficio.');
       return;
     }
 
@@ -156,10 +206,10 @@ export function Screen7Tarifas({ onNavigate }) {
         ...guardada,
         [seccion]: items
       }));
-      setMensajeConfiguracion('Cambios guardados solo en este navegador.');
+      setMensajeConfiguracion('Cambios guardados correctamente.');
     } catch (error) {
-      console.error('No se pudo guardar la configuración demostrativa local:', error);
-      setMensajeConfiguracion('No se pudo guardar en este navegador. Revisa el almacenamiento disponible.');
+      console.error('No se pudo guardar la configuración:', error);
+      setMensajeConfiguracion('No se pudieron guardar los cambios.');
     }
   };
 
@@ -306,7 +356,7 @@ export function Screen7Tarifas({ onNavigate }) {
                 {sidebarSection === 'horarios' && (
                   <div>
                     <p style={{ margin: '0 0 16px', color: '#64748b' }}>
-                      Edita los días y horas de atención.
+                      Configura los días y horas de atención para cada atractivo.
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                       {configuracionDemo.horarios.map((horario, index) => (
@@ -325,11 +375,19 @@ export function Screen7Tarifas({ onNavigate }) {
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
                             <label style={{ gridColumn: '1 / -1' }}>
                               <span style={labelDemoStyle}>Atractivo o grupo</span>
-                              <input required value={horario.area} onChange={(e) => actualizarElementoDemo('horarios', horario.id, 'area', e.target.value)} style={inputDemoStyle} />
+                              <select required value={horario.area} onChange={(e) => actualizarElementoDemo('horarios', horario.id, 'area', e.target.value)} style={inputDemoStyle}>
+                                <option value="" disabled>Selecciona un atractivo</option>
+                                {!AREAS_HORARIO.includes(horario.area) && <option value={horario.area}>{horario.area}</option>}
+                                {AREAS_HORARIO.map(area => <option key={area} value={area}>{area}</option>)}
+                              </select>
                             </label>
                             <label>
                               <span style={labelDemoStyle}>Días de atención</span>
-                              <input required value={horario.dias} onChange={(e) => actualizarElementoDemo('horarios', horario.id, 'dias', e.target.value)} style={inputDemoStyle} />
+                              <select required value={horario.dias} onChange={(e) => actualizarElementoDemo('horarios', horario.id, 'dias', e.target.value)} style={inputDemoStyle}>
+                                <option value="" disabled>Selecciona los días</option>
+                                {!DIAS_HORARIO.includes(horario.dias) && <option value={horario.dias}>{horario.dias}</option>}
+                                {DIAS_HORARIO.map(dias => <option key={dias} value={dias}>{dias}</option>)}
+                              </select>
                             </label>
                             <label>
                               <span style={labelDemoStyle}>Apertura</span>
@@ -356,7 +414,7 @@ export function Screen7Tarifas({ onNavigate }) {
                 {sidebarSection === 'servicios' && (
                   <div>
                     <p style={{ margin: '0 0 16px', color: '#64748b' }}>
-                      Configura los boletos y circuitos que se muestran en esta sección.
+                      Configura los boletos y circuitos disponibles.
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                       {configuracionDemo.servicios.map((servicio, index) => (
@@ -374,8 +432,12 @@ export function Screen7Tarifas({ onNavigate }) {
                           </div>
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10 }}>
                             <label>
-                              <span style={labelDemoStyle}>Nombre del servicio</span>
-                              <input required value={servicio.nombre} onChange={(e) => actualizarElementoDemo('servicios', servicio.id, 'nombre', e.target.value)} style={inputDemoStyle} />
+                              <span style={labelDemoStyle}>Tipo de servicio</span>
+                              <select required value={servicio.nombre} onChange={(e) => actualizarElementoDemo('servicios', servicio.id, 'nombre', e.target.value)} style={inputDemoStyle}>
+                                <option value="" disabled>Selecciona un servicio</option>
+                                {!SERVICIOS_OPCIONES.includes(servicio.nombre) && <option value={servicio.nombre}>{servicio.nombre}</option>}
+                                {SERVICIOS_OPCIONES.map(nombre => <option key={nombre} value={nombre}>{nombre}</option>)}
+                              </select>
                             </label>
                             <label>
                               <span style={labelDemoStyle}>Descripción y vigencia</span>
@@ -398,7 +460,7 @@ export function Screen7Tarifas({ onNavigate }) {
                 {sidebarSection === 'descuentos' && (
                   <div>
                     <p style={{ margin: '0 0 16px', color: '#64748b' }}>
-                      Ajusta los requisitos y beneficios promocionales. Los datos no se envían a ningún servidor.
+                      Define los beneficiarios, requisitos y valores de cada promoción.
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                       {configuracionDemo.descuentos.map((descuento, index) => (
@@ -417,25 +479,51 @@ export function Screen7Tarifas({ onNavigate }) {
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
                             <label>
                               <span style={labelDemoStyle}>Beneficiario</span>
-                              <input required value={descuento.nombre} onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'nombre', e.target.value)} style={inputDemoStyle} />
+                              <select required value={descuento.nombre} onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'nombre', e.target.value)} style={inputDemoStyle}>
+                                {!BENEFICIARIOS_DESCUENTO.includes(descuento.nombre) && <option value={descuento.nombre}>{descuento.nombre}</option>}
+                                {BENEFICIARIOS_DESCUENTO.map(nombre => <option key={nombre} value={nombre}>{nombre}</option>)}
+                              </select>
                             </label>
                             <label>
                               <span style={labelDemoStyle}>Requisito</span>
-                              <input required value={descuento.condicion} onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'condicion', e.target.value)} style={inputDemoStyle} />
+                              <select required value={descuento.condicion} onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'condicion', e.target.value)} style={inputDemoStyle}>
+                                {!CONDICIONES_DESCUENTO.includes(descuento.condicion) && <option value={descuento.condicion}>{descuento.condicion}</option>}
+                                {CONDICIONES_DESCUENTO.map(condicion => <option key={condicion} value={condicion}>{condicion}</option>)}
+                              </select>
                             </label>
-                            <label style={{ gridColumn: '1 / -1' }}>
-                              <span style={labelDemoStyle}>Beneficio</span>
-                              <input required value={descuento.beneficio} onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'beneficio', e.target.value)} style={inputDemoStyle} />
+                            <label>
+                              <span style={labelDemoStyle}>Tipo de beneficio</span>
+                              <select required value={descuento.tipoBeneficio} onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'tipoBeneficio', e.target.value)} style={inputDemoStyle}>
+                                {!TIPOS_BENEFICIO.includes(descuento.tipoBeneficio) && <option value={descuento.tipoBeneficio}>{descuento.tipoBeneficio}</option>}
+                                <option value="porcentaje">Descuento porcentual</option>
+                                <option value="monto">Descuento fijo (S/)</option>
+                                <option value="tarifa">Tarifa preferencial (S/)</option>
+                              </select>
+                            </label>
+                            <label>
+                              <span style={labelDemoStyle}>
+                                {descuento.tipoBeneficio === 'porcentaje' ? 'Descuento (%)' : (descuento.tipoBeneficio === 'monto' ? 'Monto descontado (S/)' : 'Tarifa final (S/)')}
+                              </span>
+                              <input
+                                required
+                                type="number"
+                                min="0"
+                                max={descuento.tipoBeneficio === 'porcentaje' ? 100 : undefined}
+                                step={descuento.tipoBeneficio === 'porcentaje' ? 1 : 0.01}
+                                value={descuento.valor}
+                                onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'valor', e.target.value)}
+                                style={inputDemoStyle}
+                              />
                             </label>
                           </div>
                         </div>
                       ))}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
-                      <button type="button" onClick={() => agregarElementoDemo('descuentos', { nombre: '', condicion: '', beneficio: '' })} style={{ padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: 8, background: '#ffffff', color: '#334155', fontWeight: 700, cursor: 'pointer' }}>
+                      <button type="button" onClick={() => agregarElementoDemo('descuentos', { nombre: 'Estudiantes Universitarios', condicion: 'Carnet vigente / ISIC', tipoBeneficio: 'porcentaje', valor: '' })} style={{ padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: 8, background: '#ffffff', color: '#334155', fontWeight: 700, cursor: 'pointer' }}>
                         + Agregar descuento
                       </button>
-                      <button type="button" onClick={() => guardarConfiguracionDemo('descuentos', ['nombre', 'condicion', 'beneficio'])} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 14px', border: 0, borderRadius: 8, background: '#2563eb', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>
+                      <button type="button" onClick={() => guardarConfiguracionDemo('descuentos', ['nombre', 'condicion', 'tipoBeneficio', 'valor'])} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 14px', border: 0, borderRadius: 8, background: '#2563eb', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>
                         <Save size={15} /> Guardar promociones
                       </button>
                     </div>
