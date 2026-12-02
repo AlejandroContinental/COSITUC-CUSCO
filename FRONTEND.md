@@ -61,10 +61,7 @@ La aplicación implementa fielmente los wireframes ubicados en `requerimiento/im
 ## 2. Cómo Ejecutar el Frontend Localmente
 
 ```bash
-# Ingresar a la carpeta frontend/
-cd frontend
-
-# Iniciar servidor de desarrollo con Vite:
+# Iniciar el servidor de desarrollo desde la raíz del repositorio:
 npm run dev
 ```
 
