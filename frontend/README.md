@@ -51,6 +51,7 @@ La aplicación implementa fielmente los wireframes ubicados en `requerimiento/im
    - Pestañas: *Sitios arqueológicos*, *Garitas de control*, *Tarifas vigentes*.
    - Tabla de tarifas vigentes por sitio (Machu Picchu, Ollantaytambo, Pisac, Moray, etc.) y categoría (Nacional, Extranjero, Estudiante) con modal de edición.
    - Sección de aforo máximo configurado por sitio (Machu Picchu 4,500, Ollantaytambo 3,000, etc.).
+   - Configuración visual de horarios, servicios/circuitos y descuentos; se conserva en `localStorage` del navegador y no se envía a la base de datos.
 
 8. **Barra Global de Demostración (Header Switcher):**
    - Permite al docente o evaluador saltar instantáneamente a cualquiera de las 7 pantallas con un solo clic.

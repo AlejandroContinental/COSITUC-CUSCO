@@ -6,8 +6,6 @@ import {
   Clock, 
   Layers, 
   Percent, 
-  Shield, 
-  FileText, 
   Sliders, 
   Puzzle, 
   Search, 
@@ -20,8 +18,59 @@ import {
   ChevronRight, 
   HelpCircle, 
   ExternalLink,
-  Users
+  Users,
+  Save
 } from 'lucide-react';
+
+const CONFIGURACION_DEMO_KEY = 'sitre_configuracion_tarifas_demo';
+const CONFIGURACION_DEMO_INICIAL = {
+  horarios: [
+    { id: 'horario-1', area: 'Sacsayhuamán, Qenqo, Puka Pukara y Tambomachay', dias: 'Lunes a domingo', apertura: '07:00', cierre: '18:00' },
+    { id: 'horario-2', area: 'Pisac y Ollantaytambo', dias: 'Lunes a domingo', apertura: '07:00', cierre: '17:30' },
+    { id: 'horario-3', area: 'Museos del Centro Histórico', dias: 'Lunes a sábado', apertura: '08:00', cierre: '17:00' }
+  ],
+  servicios: [
+    { id: 'servicio-1', nombre: 'Boleto Turístico Integral (BTCI)', detalle: 'Acceso a los 16 atractivos por 10 días calendario.' },
+    { id: 'servicio-2', nombre: 'Circuito I — Parque Sacsayhuamán', detalle: 'Sacsayhuamán, Qenqo, Puka Pukara y Tambomachay (1 día).' },
+    { id: 'servicio-3', nombre: 'Circuito III — Valle Sagrado', detalle: 'Pisac, Ollantaytambo, Chinchero y Moray (2 días).' }
+  ],
+  descuentos: [
+    { id: 'descuento-1', nombre: 'Estudiantes Universitarios', condicion: 'Carnet vigente / ISIC', beneficio: '50% de descuento sobre la tarifa general.' },
+    { id: 'descuento-2', nombre: 'Menores de 10 años', condicion: 'Presentar DNI o pasaporte', beneficio: 'Ingreso gratuito.' },
+    { id: 'descuento-3', nombre: 'Residentes Cusqueños', condicion: 'DNI domiciliado en Cusco', beneficio: 'Tarifa promocional nacional.' }
+  ]
+};
+const inputDemoStyle = {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: '9px 10px',
+  border: '1px solid #cbd5e1',
+  borderRadius: 8,
+  fontSize: 13,
+  color: '#0f172a',
+  background: '#ffffff'
+};
+const labelDemoStyle = {
+  display: 'block',
+  marginBottom: 5,
+  fontSize: 11,
+  fontWeight: 700,
+  color: '#64748b'
+};
+
+const cargarConfiguracionDemo = () => {
+  try {
+    const guardada = JSON.parse(localStorage.getItem(CONFIGURACION_DEMO_KEY) || '{}');
+    return {
+      horarios: Array.isArray(guardada.horarios) ? guardada.horarios : CONFIGURACION_DEMO_INICIAL.horarios,
+      servicios: Array.isArray(guardada.servicios) ? guardada.servicios : CONFIGURACION_DEMO_INICIAL.servicios,
+      descuentos: Array.isArray(guardada.descuentos) ? guardada.descuentos : CONFIGURACION_DEMO_INICIAL.descuentos
+    };
+  } catch (error) {
+    console.warn('No se pudo leer la configuración demostrativa local:', error);
+    return CONFIGURACION_DEMO_INICIAL;
+  }
+};
 
 export function Screen7Tarifas({ onNavigate }) {
   const [activeTab, setActiveTab] = useState('tarifas'); // 'sitios' | 'garitas' | 'tarifas'
@@ -29,9 +78,11 @@ export function Screen7Tarifas({ onNavigate }) {
   const [sitioFiltro, setSitioFiltro] = useState('Todos');
   const [tarifas, setTarifas] = useState(TARIFAS_VIGENTES);
   const [aforos, setAforos] = useState(AFOROS_SITIOS);
-  const [sidebarSection, setSidebarSection] = useState('principal'); // 'principal' | 'horarios' | 'servicios' | 'descuentos' | 'roles' | 'politicas' | 'ayuda'
+  const [sidebarSection, setSidebarSection] = useState('principal'); // 'principal' | 'horarios' | 'servicios' | 'descuentos' | 'ayuda'
   const [modalAforos, setModalAforos] = useState(false);
   const [aforosDraft, setAforosDraft] = useState(AFOROS_SITIOS);
+  const [configuracionDemo, setConfiguracionDemo] = useState(cargarConfiguracionDemo);
+  const [mensajeConfiguracion, setMensajeConfiguracion] = useState('');
 
   // Modal Edición de Tarifa
   const [modalOpen, setModalOpen] = useState(false);
@@ -79,6 +130,53 @@ export function Screen7Tarifas({ onNavigate }) {
       setTarifas([nueva, ...tarifas]);
     }
     setModalOpen(false);
+  };
+
+  const actualizarElementoDemo = (seccion, id, campo, valor) => {
+    setConfiguracionDemo(prev => ({
+      ...prev,
+      [seccion]: prev[seccion].map(item => item.id === id ? { ...item, [campo]: valor } : item)
+    }));
+    setMensajeConfiguracion('');
+  };
+
+  const guardarConfiguracionDemo = (seccion, campos) => {
+    const items = configuracionDemo[seccion];
+    if (items.some(item => campos.some(campo => !String(item[campo] || '').trim()))) {
+      setMensajeConfiguracion('Completa todos los campos antes de guardar.');
+      return;
+    }
+
+    try {
+      const datosGuardados = JSON.parse(localStorage.getItem(CONFIGURACION_DEMO_KEY) || '{}');
+      const guardada = datosGuardados && typeof datosGuardados === 'object' && !Array.isArray(datosGuardados)
+        ? datosGuardados
+        : {};
+      localStorage.setItem(CONFIGURACION_DEMO_KEY, JSON.stringify({
+        ...guardada,
+        [seccion]: items
+      }));
+      setMensajeConfiguracion('Cambios guardados solo en este navegador.');
+    } catch (error) {
+      console.error('No se pudo guardar la configuración demostrativa local:', error);
+      setMensajeConfiguracion('No se pudo guardar en este navegador. Revisa el almacenamiento disponible.');
+    }
+  };
+
+  const agregarElementoDemo = (seccion, nuevoElemento) => {
+    setConfiguracionDemo(prev => ({
+      ...prev,
+      [seccion]: [...prev[seccion], { ...nuevoElemento, id: `${seccion}-${Date.now()}` }]
+    }));
+    setMensajeConfiguracion('');
+  };
+
+  const eliminarElementoDemo = (seccion, id) => {
+    setConfiguracionDemo(prev => ({
+      ...prev,
+      [seccion]: prev[seccion].filter(item => item.id !== id)
+    }));
+    setMensajeConfiguracion('');
   };
 
   return (
@@ -160,35 +258,6 @@ export function Screen7Tarifas({ onNavigate }) {
               </button>
             </div>
 
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '22px 0 10px', paddingLeft: 8 }}>
-              Seguridad
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <button
-                type="button"
-                onClick={() => setSidebarSection('roles')}
-                style={{
-                  background: sidebarSection === 'roles' ? '#f1f5f9' : 'none',
-                  color: sidebarSection === 'roles' ? '#0f172a' : '#64748b',
-                  fontWeight: sidebarSection === 'roles' ? 700 : 500,
-                  fontSize: 13, padding: '8px 14px', borderRadius: 10, display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer'
-                }}
-              >
-                <Shield size={16} color={sidebarSection === 'roles' ? '#2563eb' : 'currentColor'} /> Roles y Permisos
-              </button>
-              <button
-                type="button"
-                onClick={() => setSidebarSection('politicas')}
-                style={{
-                  background: sidebarSection === 'politicas' ? '#f1f5f9' : 'none',
-                  color: sidebarSection === 'politicas' ? '#0f172a' : '#64748b',
-                  fontWeight: sidebarSection === 'politicas' ? 700 : 500,
-                  fontSize: 13, padding: '8px 14px', borderRadius: 10, display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer'
-                }}
-              >
-                <FileText size={16} color={sidebarSection === 'politicas' ? '#2563eb' : 'currentColor'} /> Políticas de Acceso
-              </button>
-            </div>
           </div>
 
           <div style={{
@@ -218,8 +287,6 @@ export function Screen7Tarifas({ onNavigate }) {
                     {sidebarSection === 'horarios' && 'Horarios y Calendario de Atención'}
                     {sidebarSection === 'servicios' && 'Servicios y Circuitos Turísticos'}
                     {sidebarSection === 'descuentos' && 'Descuentos y Tarifas Promocionales'}
-                    {sidebarSection === 'roles' && 'Roles y Permisos sobre Tarifario'}
-                    {sidebarSection === 'politicas' && 'Políticas de Acceso y Reembolso'}
                     {sidebarSection === 'ayuda' && 'Centro de Ayuda Tarifaria COSITUC'}
                   </h1>
                   <p style={{ color: '#64748b', fontSize: 13, marginTop: 2 }}>
@@ -235,36 +302,152 @@ export function Screen7Tarifas({ onNavigate }) {
                 </button>
               </div>
 
-              <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 14, padding: 20, fontSize: 13, lineHeight: 1.65, color: '#334155' }}>
+              <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 14, padding: 20, fontSize: 13, lineHeight: 1.5, color: '#334155' }}>
                 {sidebarSection === 'horarios' && (
-                  <ul style={{ margin: 0, paddingLeft: 18 }}>
-                    <li><strong>Sacsayhuamán, Qenqo, Puka Pukara y Tambomachay:</strong> Lunes a Domingo de 07:00 a 18:00 hrs.</li>
-                    <li><strong>Parque Arqueológico de Pisac y Ollantaytambo:</strong> Lunes a Domingo de 07:00 a 17:30 hrs.</li>
-                    <li><strong>Museos del Centro Histórico (Qorikancha / Regional / Arte Popular):</strong> Lunes a Sábado de 08:00 a 17:00 hrs.</li>
-                  </ul>
+                  <div>
+                    <p style={{ margin: '0 0 16px', color: '#64748b' }}>
+                      Edita los días y horas de atención. Esta demostración guarda los cambios únicamente en este navegador.
+                    </p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      {configuracionDemo.horarios.map((horario, index) => (
+                        <div key={horario.id} style={{ padding: 14, border: '1px solid #e2e8f0', borderRadius: 10, background: '#f8fafc' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                            <strong style={{ color: '#0f172a' }}>Horario {index + 1}</strong>
+                            <button
+                              type="button"
+                              aria-label={`Eliminar horario ${index + 1}`}
+                              onClick={() => eliminarElementoDemo('horarios', horario.id)}
+                              style={{ border: 0, background: 'transparent', color: '#dc2626', cursor: 'pointer', fontWeight: 700 }}
+                            >
+                              Eliminar
+                            </button>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                            <label style={{ gridColumn: '1 / -1' }}>
+                              <span style={labelDemoStyle}>Atractivo o grupo</span>
+                              <input required value={horario.area} onChange={(e) => actualizarElementoDemo('horarios', horario.id, 'area', e.target.value)} style={inputDemoStyle} />
+                            </label>
+                            <label>
+                              <span style={labelDemoStyle}>Días de atención</span>
+                              <input required value={horario.dias} onChange={(e) => actualizarElementoDemo('horarios', horario.id, 'dias', e.target.value)} style={inputDemoStyle} />
+                            </label>
+                            <label>
+                              <span style={labelDemoStyle}>Apertura</span>
+                              <input required type="time" value={horario.apertura} onChange={(e) => actualizarElementoDemo('horarios', horario.id, 'apertura', e.target.value)} style={inputDemoStyle} />
+                            </label>
+                            <label>
+                              <span style={labelDemoStyle}>Cierre</span>
+                              <input required type="time" value={horario.cierre} onChange={(e) => actualizarElementoDemo('horarios', horario.id, 'cierre', e.target.value)} style={inputDemoStyle} />
+                            </label>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+                      <button type="button" onClick={() => agregarElementoDemo('horarios', { area: '', dias: '', apertura: '07:00', cierre: '17:00' })} style={{ padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: 8, background: '#ffffff', color: '#334155', fontWeight: 700, cursor: 'pointer' }}>
+                        + Agregar horario
+                      </button>
+                      <button type="button" onClick={() => guardarConfiguracionDemo('horarios', ['area', 'dias', 'apertura', 'cierre'])} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 14px', border: 0, borderRadius: 8, background: '#2563eb', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>
+                        <Save size={15} /> Guardar horarios
+                      </button>
+                    </div>
+                  </div>
                 )}
                 {sidebarSection === 'servicios' && (
-                  <ul style={{ margin: 0, paddingLeft: 18 }}>
-                    <li><strong>Boleto Turístico Integral (BTCI):</strong> Acceso a los 16 atractivos por 10 días calendario.</li>
-                    <li><strong>Circuito I — Parque Sacsayhuamán:</strong> Sacsayhuamán, Qenqo, Puka Pukara y Tambomachay (1 día).</li>
-                    <li><strong>Circuito III — Valle Sagrado:</strong> Pisac, Ollantaytambo, Chinchero y Moray (2 días).</li>
-                  </ul>
+                  <div>
+                    <p style={{ margin: '0 0 16px', color: '#64748b' }}>
+                      Configura los boletos y circuitos que se muestran en esta sección de demostración.
+                    </p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      {configuracionDemo.servicios.map((servicio, index) => (
+                        <div key={servicio.id} style={{ padding: 14, border: '1px solid #e2e8f0', borderRadius: 10, background: '#f8fafc' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                            <strong style={{ color: '#0f172a' }}>Servicio {index + 1}</strong>
+                            <button
+                              type="button"
+                              aria-label={`Eliminar servicio ${index + 1}`}
+                              onClick={() => eliminarElementoDemo('servicios', servicio.id)}
+                              style={{ border: 0, background: 'transparent', color: '#dc2626', cursor: 'pointer', fontWeight: 700 }}
+                            >
+                              Eliminar
+                            </button>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10 }}>
+                            <label>
+                              <span style={labelDemoStyle}>Nombre del servicio</span>
+                              <input required value={servicio.nombre} onChange={(e) => actualizarElementoDemo('servicios', servicio.id, 'nombre', e.target.value)} style={inputDemoStyle} />
+                            </label>
+                            <label>
+                              <span style={labelDemoStyle}>Descripción y vigencia</span>
+                              <textarea required rows={2} value={servicio.detalle} onChange={(e) => actualizarElementoDemo('servicios', servicio.id, 'detalle', e.target.value)} style={{ ...inputDemoStyle, resize: 'vertical' }} />
+                            </label>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+                      <button type="button" onClick={() => agregarElementoDemo('servicios', { nombre: '', detalle: '' })} style={{ padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: 8, background: '#ffffff', color: '#334155', fontWeight: 700, cursor: 'pointer' }}>
+                        + Agregar servicio
+                      </button>
+                      <button type="button" onClick={() => guardarConfiguracionDemo('servicios', ['nombre', 'detalle'])} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 14px', border: 0, borderRadius: 8, background: '#2563eb', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>
+                        <Save size={15} /> Guardar servicios
+                      </button>
+                    </div>
+                  </div>
                 )}
                 {sidebarSection === 'descuentos' && (
-                  <ul style={{ margin: 0, paddingLeft: 18 }}>
-                    <li><strong>Estudiantes Universitarios (Carnet vigente / ISIC):</strong> 50% de descuento sobre la tarifa general.</li>
-                    <li><strong>Menores de 10 años:</strong> Ingreso gratuito presentando DNI o pasaporte en garita.</li>
-                    <li><strong>Residentes Cusqueños:</strong> Tarifa promocional nacional con presentación de DNI domiciliado.</li>
-                  </ul>
-                )}
-                {sidebarSection === 'roles' && (
-                  <p style={{ margin: 0 }}>Solo los usuarios con rol <strong>Administrador General</strong> tienen permiso para crear, editar tarifas o modificar los límites de capacidad de carga ambiental por sitio.</p>
-                )}
-                {sidebarSection === 'politicas' && (
-                  <p style={{ margin: 0 }}>Todo boleto emitido es personal e intransferible, cuenta con un código QR único de un solo uso por sitio arqueológico y no admite reingreso una vez marcado como Utilizado en garita.</p>
+                  <div>
+                    <p style={{ margin: '0 0 16px', color: '#64748b' }}>
+                      Ajusta los requisitos y beneficios promocionales. Los datos no se envían a ningún servidor.
+                    </p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      {configuracionDemo.descuentos.map((descuento, index) => (
+                        <div key={descuento.id} style={{ padding: 14, border: '1px solid #e2e8f0', borderRadius: 10, background: '#f8fafc' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                            <strong style={{ color: '#0f172a' }}>Promoción {index + 1}</strong>
+                            <button
+                              type="button"
+                              aria-label={`Eliminar promoción ${index + 1}`}
+                              onClick={() => eliminarElementoDemo('descuentos', descuento.id)}
+                              style={{ border: 0, background: 'transparent', color: '#dc2626', cursor: 'pointer', fontWeight: 700 }}
+                            >
+                              Eliminar
+                            </button>
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                            <label>
+                              <span style={labelDemoStyle}>Beneficiario</span>
+                              <input required value={descuento.nombre} onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'nombre', e.target.value)} style={inputDemoStyle} />
+                            </label>
+                            <label>
+                              <span style={labelDemoStyle}>Requisito</span>
+                              <input required value={descuento.condicion} onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'condicion', e.target.value)} style={inputDemoStyle} />
+                            </label>
+                            <label style={{ gridColumn: '1 / -1' }}>
+                              <span style={labelDemoStyle}>Beneficio</span>
+                              <input required value={descuento.beneficio} onChange={(e) => actualizarElementoDemo('descuentos', descuento.id, 'beneficio', e.target.value)} style={inputDemoStyle} />
+                            </label>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+                      <button type="button" onClick={() => agregarElementoDemo('descuentos', { nombre: '', condicion: '', beneficio: '' })} style={{ padding: '9px 12px', border: '1px solid #cbd5e1', borderRadius: 8, background: '#ffffff', color: '#334155', fontWeight: 700, cursor: 'pointer' }}>
+                        + Agregar descuento
+                      </button>
+                      <button type="button" onClick={() => guardarConfiguracionDemo('descuentos', ['nombre', 'condicion', 'beneficio'])} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 14px', border: 0, borderRadius: 8, background: '#2563eb', color: '#ffffff', fontWeight: 700, cursor: 'pointer' }}>
+                        <Save size={15} /> Guardar promociones
+                      </button>
+                    </div>
+                  </div>
                 )}
                 {sidebarSection === 'ayuda' && (
                   <p style={{ margin: 0 }}>Para actualización oficial de tarifas aprobadas por Directorio COSITUC, adjunte la Resolución Directoral correspondiente en el módulo de Gerencia.</p>
+                )}
+                {mensajeConfiguracion && (
+                  <p role="status" style={{ margin: '14px 0 0', color: mensajeConfiguracion.startsWith('No se pudo') || mensajeConfiguracion.startsWith('Completa') ? '#b91c1c' : '#047857', fontWeight: 700 }}>
+                    {mensajeConfiguracion}
+                  </p>
                 )}
               </div>
             </div>
